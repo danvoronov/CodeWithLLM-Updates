@@ -811,9 +811,8 @@ function generateMenu(activeMenu, archives, currentMonth = '') {
         <div class="discovery-links">
           <a href="${prefix}/tags/"><span aria-hidden="true">🏷️</span> ${uk ? 'Теми' : 'Topics'}</a>
           <a href="${prefix}/popular/"><span aria-hidden="true">👀</span> ${uk ? 'Найчитаніше' : 'Most Read'}</a>
-          <a class="discovery-search" href="${prefix}/search/"><span aria-hidden="true">🔍</span> ${uk ? 'Пошук' : 'Search'}</a>
+          <a href="${prefix}/search/"><span aria-hidden="true">🔍</span> ${uk ? 'Пошук' : 'Search'}</a>
         </div>
-        ${menuItem('about')}
       </div>
       <div class="copyright"><a href="https://danvoronov.com">© Dan Voronov</a></div>
     </div>
@@ -1171,11 +1170,8 @@ async function compile() {
       }
     });
 
-    // Читаем README
-    const about = mdToHtml(fs.readFileSync('../README.md', 'utf8'));
-
     // Создаем необходимые директории
-    const dirs = ['ua', 'tools', 'about'].map(dir => path.join(publicDir, dir));
+    const dirs = ['ua', 'tools'].map(dir => path.join(publicDir, dir));
     dirs.forEach(dir => {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -1200,11 +1196,6 @@ async function compile() {
       })
     );
     
-    fs.writeFileSync(
-      path.join(publicDir, 'about/index.html'), 
-      createPageWithMenu('About - CodeWithLLM', createSimpleContent(about), 'about')
-    );
-
     // Генерируем RSS-фиды
     fs.writeFileSync(
       path.join(publicDir, 'feed.xml'),

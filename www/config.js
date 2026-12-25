@@ -52,12 +52,6 @@ const menuItems = [
         text: '🛠️ Tools',
         path: '/tools/',
         showArchive: false
-    },
-    { 
-        id: 'about',
-        text: 'ℹ️ About',
-        path: '/about/',
-        showArchive: false
     }
 ];
 
@@ -127,4 +121,4 @@ module.exports = {
     siteConfig,
     commentsConfig,
     githubConfig
-}; 
+};

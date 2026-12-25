@@ -314,19 +314,12 @@ body {
   }
   .discovery-links {
     display: grid;
-    grid-template-columns: auto auto;
-    justify-content: center;
+    justify-items: center;
+    width: 156px;
     row-gap: calc(var(--menu-gap) / 2);
-    font-size: 0.875rem;
     border-top: 1px solid #424647;
     padding-top: 0.5rem;
     white-space: nowrap;
-  }
-  .nav .discovery-links a { padding: 6px 3px; }
-  .discovery-search {
-    grid-column: 1 / -1;
-    justify-self: center;
-    font-size: 1rem;
   }
   .tag-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .popular-posts { padding-left: 1.8rem; }

@@ -6,11 +6,20 @@
 
 | Тариф | Що входить і які є обмеження | За місяць |
 | --- | --- | --- |
+| [Grok Build · The X Subscription Plus](https://grok.com/help/account-and-billing/pricing) | Grok і Grok Build мають спільний тижневий ліміт на моделі Grok і Composer. На тарифі Plus немає хмарних агентів і сторонніх моделей. | $8 |
 | [GitHub Copilot Pro](https://docs.github.com/en/copilot/get-started/plans) | 1 000 базових кредитів GitHub AI. GitHub окремо вказує додатковий гнучкий ліміт. Доступний залишок перевірте в обліковому записі. | $10 |
 | [Zed Pro](https://zed.dev/pricing/) | Необмежені підказки для редагування й токени на $5. Понад ліміт за моделі через Zed сплачуєте ціну API постачальника плюс 10%. | $10 |
 | [Kiro Pro](https://kiro.dev/pricing/) | 1 000 кредитів Kiro. Кожен додатковий кредит коштує $0,04. | $20 |
 | [Claude Pro](https://claude.com/pricing) | Включає Claude Code. Діють ліміти на п’ять годин і на тиждень. | $20 |
 | [ChatGPT Plus](https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus) | Включає [Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan). Ліміти свого тарифу перевірте в обліковому записі. Використання API оплачується окремо. | $20 |
+
+## Як працює спільний ліміт Grok і Grok Build
+
+[The X Subscription](https://grok.com/pricing) об’єднує Grok, Grok Build і переваги підписки на X. На тарифі Free кількість запитів до агента обмежена. Порівняно з Plus ($8 на місяць) тижневий ліміт **у 4 рази більший на Premium ($30), у 15 разів на Super ($100) і в 50 разів на Ultra ($200)**.
+
+Якщо ви використали 60% [тижневого ліміту](https://grok.com/help/models-and-usage/usage-limits) у чаті Grok, на чат і роботу з кодом разом залишається 40%. Починаючи з тарифу Premium, у Grok Build можна вибрати Claude або GPT. Кошти за них списують із передплаченого балансу за цінами API з першого запиту, навіть якщо у вас ще є ці 40%.
+
+Досі користуєтеся [старим тарифом Cursor](https://docs.grok.com/build/agents-window/account/pricing/legacy-cursor-plans)? Його можна зберегти. Після переходу на The X Subscription повернутися до старого тарифу вже не вийде.
 
 ## Як оцінити витрати на свої задачі
 
