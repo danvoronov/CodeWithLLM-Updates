@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>404 · CodeWithLLM</title>
+  <link rel="icon" href="/img/favicon.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="missing-page">
+  <main class="static-content directory">
+    <div class="directory-links"><a href="/">CodeWithLLM</a>
+      <a class="alternate-language" lang="uk" href="/ua/search/">Українською</a>
+    </div>
+    <strong>404</strong>
+    <h1>Page not found</h1>
+    <form id="archive-search" action="/search/" role="search">
+      <input type="search" name="q" placeholder="Claude Code" aria-label="Search the archive" maxlength="180" required>
+      <button type="submit">Search</button>
+    </form>
+    <nav class="directory-links">
+      <a href="/popular/">Popular posts</a> · <a href="/tags/">Topics</a> ·
+      <a href="/guides/">Guides</a> · <a href="/tools/">Tools</a>
+    </nav>
+  </main>
+  <script>
+    const form = document.querySelector('form');
+    if (/^\/ua(?:\/|$)/.test(location.pathname)) {
+      document.documentElement.lang = 'uk';
+      document.querySelector('h1').textContent = 'Сторінку не знайдено';
+      document.querySelector('.directory-links a').href = '/ua/';
+      const alternate = document.querySelector('.alternate-language');
+      alternate.href = '/search/';
+      alternate.lang = 'en';
+      alternate.textContent = 'English';
+      form.action = '/ua/search/';
+      form.elements.q.setAttribute('aria-label', 'Пошук в архіві');
+      form.querySelector('button').textContent = 'Знайти';
+      const labels = ['Популярне', 'Теми', 'Посібники', 'Інструменти'];
+      document.querySelectorAll('nav a').forEach((link, i) => {
+        link.textContent = labels[i];
+        if (link.pathname !== '/tools/') link.pathname = '/ua' + link.pathname;
+      });
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      location.assign(form.action + '#' + new URLSearchParams(new FormData(form)));
+    });
+  </script>
+</body>
+</html>

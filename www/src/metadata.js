@@ -35,6 +35,11 @@ function metadata(title, activeMenu, options) {
     <meta property="og:title" content="${pageTitle}">
     <meta property="og:description" content="${escapeHtml(description)}">
     <meta property="og:image" content="${image}">
+    ${options.image ? `<meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="${pageTitle}">
+    <meta name="twitter:image:alt" content="${pageTitle}">` : ''}
     <meta name="twitter:card" content="${options.image ? 'summary_large_image' : 'summary'}">
     <meta name="twitter:url" content="${url}">
     <meta name="twitter:title" content="${pageTitle}">

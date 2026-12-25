@@ -5,6 +5,8 @@ const { setPaths, preparePosts, pairTranslations, postFooter, escapeHtml } = req
 const { buildCatalog } = require('./src/catalog');
 const { metadata, writeSitemap } = require('./src/metadata');
 const { writeDiscovery } = require('./src/discovery');
+const { loadPopularity } = require('./src/popular');
+const { coverRenderer } = require('./src/covers');
 const { posts_source, siteUrl, ALLOWED_EXTENSIONS, menuItems, postsConfig, siteConfig, commentsConfig, githubConfig } = require('./config');
 
 const publicDir = path.join(__dirname, 'public');
@@ -244,7 +246,6 @@ function createCommentsLink(post, language, path) {
 let createPageWithMenu;
 
 function createPostPage(post, language) {
-  const image = post.html.match(/<img src="(\/img\/[^"/]+\.(?:png|jpe?g|webp|gif))"/i)?.[1];
 
   return createPageWithMenu(
     post.headline,
@@ -256,8 +257,7 @@ function createPostPage(post, language) {
     </div>`, 
     language==='uk'?'ukr':'index', 
     [post],
-    { path: post.path, alternate: post.alternate, description: post.description, article: post,
-      image: image && fs.existsSync(path.join(publicDir, image)) ? image : undefined }
+    { path: post.path, alternate: post.alternate, description: post.description, article: post, image: post.cover }
   );
 }
 
@@ -624,7 +624,8 @@ function writeTagArchives(tags, translations, language) {
     const description = (uk ? 'Публікації за тегом ' : 'Posts tagged ') + '#' + tag.label + ' — ' +
       tag.posts.slice(0, 2).map(post => post.headline).join(' · ');
     const content = `<div class="container" style="grid-template-columns: 1fr">
-      <div class="archive-header"><h1>#${tag.label}</h1></div>
+      <div class="archive-header tag-header"><h1>#${tag.label}</h1>
+        <a data-subscribe="rss" href="${tag.path}feed.xml">RSS</a></div>
       <div class="posts">${tag.posts.map(post => `<div class="post-wrapper">
         <div class="post tag-summary" data-title="${post.title.date}" data-time="${post.title.time}" data-post-url="${post.path}">
           <h2><a href="${post.path}">${escapeHtml(post.headline)}</a></h2>
@@ -635,7 +636,7 @@ function writeTagArchives(tags, translations, language) {
     const dir = path.join(publicDir, tag.path);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'index.html'), createPageWithMenu(title, content, uk ? 'ukr' : 'index',
-      tag.posts, { path: tag.path, alternate: translations.get(key)?.path, description }));
+      tag.posts, { path: tag.path, alternate: translations.get(key)?.path, description, feedPosts: tag.posts }));
   }
 }
 
@@ -810,6 +811,7 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
         <div class="discovery-links">
           <a href="${language === 'uk' ? '/ua' : ''}/search/">${language === 'uk' ? 'Пошук' : 'Search'}</a>
           <a href="${language === 'uk' ? '/ua' : ''}/tags/">${language === 'uk' ? 'Теми' : 'Topics'}</a>
+          <a href="${language === 'uk' ? '/ua' : ''}/popular/">${language === 'uk' ? 'Популярне' : 'Popular'}</a>
         </div>
         ${menuItems.map(item => {
           const isActive = activeMenu === item.id;
@@ -821,6 +823,7 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
               </a>
               ${(item.id === 'index' || item.id === 'ukr') ? `<a href="/${item.id === 'ukr' ? 'ua/' : ''}feed.xml" 
                    class="rss-link" 
+                   data-subscribe="rss"
                    title="RSS Feed"
                    target="_blank">
                   <svg viewBox="0 0 8 8" width="12" height="12">
@@ -879,6 +882,11 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
 }
 
 function createPage(title, content, activeMenu, posts = [], currentMonth = '', preGeneratedMenu = '', options = {}) {
+  if (options.feedPosts) {
+    const language = activeMenu === 'ukr' ? 'uk' : 'en';
+    fs.writeFileSync(path.join(publicDir, options.path, 'feed.xml'),
+      generateRssFeed(options.feedPosts, language, { ...options, title }));
+  }
   return `
   <!DOCTYPE html>
 <html lang="${activeMenu === 'ukr' ? 'uk' : 'en'}">
@@ -888,6 +896,7 @@ function createPage(title, content, activeMenu, posts = [], currentMonth = '', p
     ${metadata(title, activeMenu, options)}
     
     <!-- RSS фиды -->
+    ${options.feedPosts ? `<link rel="alternate" type="application/rss+xml" title="${escapeHtml(title)}" href="${options.path}feed.xml">` : ''}
     <link rel="alternate" type="application/rss+xml" title="Code With LLM Updates" href="/feed.xml" />
     <link rel="alternate" type="application/rss+xml" title="Як краще створювати код за допомогою LLM" href="/ua/feed.xml" />
     
@@ -977,11 +986,13 @@ function prepareContentForRss(content, language) {
   return processedContent;
 }
 
-function generateRssFeed(posts, language) {
+function generateRssFeed(posts, language, options = {}) {
   const lang = language === 'uk' ? 'uk' : 'en';
-  const feedUrl = language === 'uk' ? `${siteUrl}ua/feed.xml` : `${siteUrl}feed.xml`;
-  const siteTitle = language === 'uk' ? 'Як краще створювати код за допомогою LLM' : 'Code With LLM Updates';
-  const siteDescription = siteConfig.descriptions[lang === 'uk' ? 'ukr' : 'index'];
+  const pageUrl = new URL(options.path || (lang === 'uk' ? '/ua/' : '/'), siteUrl).href;
+  const feedUrl = pageUrl + 'feed.xml';
+  const siteTitle = options.title ? options.title + ' · CodeWithLLM' :
+    (lang === 'uk' ? 'Як краще створювати код за допомогою LLM' : 'Code With LLM Updates');
+  const siteDescription = options.description || siteConfig.descriptions[lang === 'uk' ? 'ukr' : 'index'];
 
   const items = posts.slice(0, 20).map(post => {
     const postUrl = new URL(post.path, siteUrl).href;
@@ -1002,10 +1013,10 @@ function generateRssFeed(posts, language) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${siteTitle}</title>
-    <link>${siteUrl}${language === 'uk' ? 'ua/' : ''}</link>
+    <title>${escapeHtml(siteTitle)}</title>
+    <link>${pageUrl}</link>
     <atom:link href="${feedUrl}" rel="self" type="application/rss+xml" />
-    <description>${siteDescription}</description>
+    <description>${escapeHtml(siteDescription)}</description>
     <language>${lang}</language>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
     ${items}
@@ -1020,6 +1031,7 @@ async function compile() {
     }
 
     await removeDirectoryContentsWithRetry(publicDir);
+    fs.copyFileSync('template/404.html', path.join(publicDir, '404.html'));
 
     const imgDir = path.join(publicDir, 'img');
     const audioDir = path.join(publicDir, 'audio');
@@ -1094,7 +1106,11 @@ async function compile() {
     pairTranslations(engPosts, ukrPosts);
     const engTags = preparePosts(engPosts, 'en');
     const ukrTags = preparePosts(ukrPosts, 'uk');
+    const makeCover = coverRenderer(publicDir);
+    for (const post of engPosts) post.cover = makeCover(post, 'en');
+    for (const post of ukrPosts) post.cover = makeCover(post, 'uk');
     const catalog = buildCatalog(fs.readFileSync('../Tools.md', 'utf8'), { en: engPosts, uk: ukrPosts });
+    const popularity = await loadPopularity();
 
     // Группируем посты по годам и месяцам
     const engGrouped = groupPostsByYearAndMonth(engPosts);
@@ -1113,7 +1129,7 @@ async function compile() {
     writeTagArchives(engTags, ukrTags, 'en');
     writeTagArchives(ukrTags, engTags, 'uk');
     for (const [language, posts, tags] of [['en', engPosts, engTags], ['uk', ukrPosts, ukrTags]]) {
-      writeDiscovery(publicDir, language, posts, tags, catalog.tools, (title, content, options) =>
+      writeDiscovery(publicDir, language, posts, tags, catalog.tools, popularity, makeCover, (title, content, options) =>
         createPageWithMenu(title, createSimpleContent(content), language === 'uk' ? 'ukr' : 'index', [], options));
     }
 

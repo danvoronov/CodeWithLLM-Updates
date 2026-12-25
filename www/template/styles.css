@@ -304,10 +304,24 @@ body {
   }
   .discovery-links {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     font-size: 0.95rem;
     border-bottom: 1px solid #424647;
     padding-bottom: 0.5rem;
   }
+  .nav .discovery-links a { padding: 5px 6px; }
+  .tag-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .popular-posts { padding-left: 1.8rem; }
+  .popular-posts li { margin: 1.2rem 0; }
+  .popular-posts li::marker { color: #a34923; font-weight: bold; }
+  .popular-posts li > a { font-weight: 600; }
+  .popular-posts li > div { font-size: 0.9rem; color: #555; }
+  .popular-posts p { font-size: 0.92em; margin: 0.4rem 0; }
+  .missing-page { display: grid; place-items: center; padding: 1rem; box-sizing: border-box; }
+  .missing-page main { width: min(100%, 39rem); box-sizing: border-box; }
+  .missing-page strong { display: block; margin-top: 2rem; color: #ac491f; font-size: 4rem; line-height: 1; }
+  .missing-page nav { margin-top: 1.5rem; }
   .github-stars {
     position: fixed;
     top: 15px;

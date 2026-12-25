@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const mdToHtml = require('./md2html');
 const { escapeHtml, plainText } = require('./publications');
+const { popularPage } = require('./popular');
 
 const guidePaths = ['guides/ai-coding-agents', 'guides/pricing', 'guides/model-and-harness',
   'guides/plan-mode', 'tools/alternatives'];
@@ -40,7 +41,7 @@ function toolTimeline(tool, language) {
       `<h2>${year}</h2><ol class="guide-list timeline">${entries.join('')}</ol>`).join('');
 }
 
-function writeDiscovery(publicDir, language, posts, tags, tools, render) {
+function writeDiscovery(publicDir, language, posts, tags, tools, popularity, makeCover, render) {
   const uk = language === 'uk';
   const prefix = uk ? '/ua/' : '/';
   const guides = guidePaths.map(route => readGuide(language, route));
@@ -50,30 +51,35 @@ function writeDiscovery(publicDir, language, posts, tags, tools, render) {
   const searchIntro = uk ? 'Пошук в українських публікаціях, посібниках і каталозі інструментів.'
     : 'Search English posts, guides and the tool catalog by title, full text or tag.';
 
-  function writePage(route, title, description, body, translated = true) {
+  function writePage(route, title, description, body, { translated = true, feedPosts, image } = {}) {
     const url = prefix + route + '/';
     const alternate = translated ? (uk ? '/' : '/ua/') + route + '/' : undefined;
     const dir = path.join(publicDir, url);
     fs.mkdirSync(dir, { recursive: true });
     const links = [
-      ['search', searchTitle], ['tags', topicsTitle], ['guides', guideTitle]
+      ['search', searchTitle], ['tags', topicsTitle], ['guides', guideTitle],
+      ['popular', uk ? 'Популярне' : 'Popular']
     ].filter(([key]) => route !== key)
       .map(([key, label]) => `<a href="${prefix}${key}/">${label}</a>`);
+    if (feedPosts) links.push(`<a data-subscribe="rss" href="${url}feed.xml">RSS</a>`);
     const content = `<div class="directory">
       <div class="directory-links">${links.join(' · ')}
         ${alternate ? `<a class="alternate-language" href="${alternate}" lang="${uk ? 'en' : 'uk'}">${uk ? 'English' : 'Українською'}</a>` : ''}
       </div>
       <h1>${escapeHtml(title)}</h1>${body}
     </div>`;
-    fs.writeFileSync(path.join(dir, 'index.html'), render(title, content, { path: url, alternate, description }));
+    fs.writeFileSync(path.join(dir, 'index.html'), render(title, content, { path: url, alternate, description, feedPosts, image }));
   }
 
+  const popular = popularPage(language, posts, popularity);
+  writePage('popular', popular.title, popular.description, popular.body);
   const guideList = guides.map(guide => `<li><a href="${prefix}${guide.route}/">${escapeHtml(guide.title)}</a>
     <p>${escapeHtml(guide.description)}</p></li>`).join('');
   writePage('guides', guideTitle, uk ? 'Вибір агентів для програмування, їхні тарифи, моделі та режими роботи.'
     : 'Compare coding agents, pricing, models and planning workflows.', `<ul class="guide-list">${guideList}</ul>`);
   for (const guide of guides) {
-    writePage(guide.route, guide.title, guide.description, `<article>${guide.html}</article>`);
+    const image = makeCover({ headline: guide.title, route: guide.route, tags: [] }, language);
+    writePage(guide.route, guide.title, guide.description, `<article>${guide.html}</article>`, { image });
   }
 
   const topics = [...tags.values()].filter(tag => tag.path)
@@ -103,7 +109,10 @@ function writeDiscovery(publicDir, language, posts, tags, tools, render) {
     const title = uk ? name + ' — історія публікацій' : name + ' — coverage by date';
     const description = uk ? `Згадки про ${name} у дайджестах CodeWithLLM за роками, від найновіших до найдавніших.`
       : `Browse CodeWithLLM posts mentioning ${name} by year, from the latest coverage to the earliest notes.`;
-    writePage(route, title, description, toolTimeline(tool, language), history[uk ? 'en' : 'uk'].length > 0);
+    writePage(route, title, description, toolTimeline(tool, language), {
+      translated: history[uk ? 'en' : 'uk'].length > 0,
+      feedPosts: history[language].map(entry => entry.post)
+    });
   }
   const years = [...new Set(posts.map(post => post.date.slice(0, 4)))];
   const months = Array.from({ length: 12 }, (_, i) => {
