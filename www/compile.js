@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const mdToHtml = require('./src/md2html');
-const { setPaths, preparePosts, pairTranslations, articleBody, postFooter, escapeHtml } = require('./src/publications');
+const { setPaths, preparePosts, pairTranslations, postFooter, escapeHtml } = require('./src/publications');
+const { buildCatalog } = require('./src/catalog');
 const { metadata, writeSitemap } = require('./src/metadata');
+const { writeDiscovery } = require('./src/discovery');
 const { posts_source, siteUrl, ALLOWED_EXTENSIONS, menuItems, postsConfig, siteConfig, commentsConfig, githubConfig } = require('./config');
 
 const publicDir = path.join(__dirname, 'public');
@@ -248,7 +250,7 @@ function createPostPage(post, language) {
     post.headline,
     `<div class="post" data-title="${post.title.date}" data-time="${post.title.time}">
       <h1 class="post-headline">${escapeHtml(post.headline)}</h1>
-      ${articleBody(post)}
+      ${post.body}
       ${postFooter(post, language, siteConfig.ui[language])}
       ${createCommentsSection(post, language)}
     </div>`, 
@@ -262,20 +264,16 @@ function createPostPage(post, language) {
 function createFilterInput(language) {
   const lang = language === 'uk' ? 'uk' : 'en';
   const placeholder = lang === 'uk' ? 'Фільтр:' : 'Filter:';
-  const githubBtnText = lang === 'uk' ? 'У всіх постах (GitHub)' : 'In all posts (GitHub)';
+  const archiveLabel = lang === 'uk' ? 'Весь архів' : 'All posts';
+  const searchPath = lang === 'uk' ? '/ua/search/' : '/search/';
   
   return `
     <div class="filter-wrapper">
       <div class="input-container">
-        <input type="text" id="postsFilter" class="posts-filter" placeholder="${placeholder}" autocomplete="off">
+        <input type="text" id="postsFilter" class="posts-filter" aria-label="${placeholder}" placeholder="${placeholder}" autocomplete="off">
         <button type="button" id="clearFilter" class="clear-filter" aria-label="Очистить">✕</button>
       </div>
-      <button type="button" id="githubSearchBtn" class="github-search-btn" aria-label="Search in GitHub">
-          <svg viewBox="0 0 16 16">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
-          ${githubBtnText}
-      </button>
+      <button type="button" id="archiveSearchBtn" class="archive-search-btn">${archiveLabel}</button>
       <div id="tagSuggestionsWrapper" class="tags-suggestions">
         <div id="tagSuggestions" class="tag-chips"></div>
       </div>
@@ -284,7 +282,7 @@ function createFilterInput(language) {
       document.addEventListener('DOMContentLoaded', () => {
         const filterInput = document.getElementById('postsFilter');
         const clearFilterBtn = document.getElementById('clearFilter');
-        const githubSearchBtn = document.getElementById('githubSearchBtn');
+        const archiveSearchBtn = document.getElementById('archiveSearchBtn');
         const posts = document.querySelectorAll('.post-wrapper');
         const tagSuggestions = document.getElementById('tagSuggestions');
         const tagSuggestionsWrapper = document.getElementById('tagSuggestionsWrapper');
@@ -293,9 +291,8 @@ function createFilterInput(language) {
         // Управление расширением поля фильтра
         filterInput.addEventListener('focus', () => {
           filterInput.classList.add('expanded');
-          // Показываем кнопку GitHub поиска при фокусе, если есть текст
           if (filterInput.value.trim().length > 0) {
-            githubSearchBtn.classList.add('visible');
+            archiveSearchBtn.classList.add('visible');
           }
           // Показываем кнопку очистки, если есть текст
           toggleClearButton();
@@ -306,20 +303,20 @@ function createFilterInput(language) {
           // Сужаем поле только если оно пустое
           if (filterInput.value.trim() === '') {
             filterInput.classList.remove('expanded');
-            githubSearchBtn.classList.remove('visible');
+            archiveSearchBtn.classList.remove('visible');
           } else {
             // Если есть текст, оставляем поле развернутым
             filterInput.classList.add('expanded');
           }
         });
         
-        // Обработчик для кнопки поиска в GitHub
-        githubSearchBtn.addEventListener('click', () => {
-          const searchText = filterInput.value.trim();
-          if (searchText.length > 0) {
-            const encodedQuery = encodeURIComponent("repo:danvoronov/CodeWithLLM-Updates " + searchText);
-            window.open("https://github.com/search?q=" + encodedQuery + " language%3AMarkdown&type=code", '_blank');
-          }
+        function searchArchive() {
+          const q = filterInput.value.trim();
+          if (q) location.assign('${searchPath}#' + new URLSearchParams({ q }));
+        }
+        archiveSearchBtn.addEventListener('click', searchArchive);
+        filterInput.addEventListener('keydown', event => {
+          if (event.key === 'Enter' && !event.isComposing) searchArchive();
         });
         
         // Обновляем состояние поля и кнопок при вводе
@@ -328,10 +325,10 @@ function createFilterInput(language) {
           
           // Управляем видимостью кнопки GitHub и состоянием поля
           if (hasText) {
-            githubSearchBtn.classList.add('visible');
+            archiveSearchBtn.classList.add('visible');
             filterInput.classList.add('expanded');
           } else {
-            githubSearchBtn.classList.remove('visible');
+            archiveSearchBtn.classList.remove('visible');
           }
           
           // Обновляем поиск и кнопку очистки
@@ -380,7 +377,7 @@ function createFilterInput(language) {
           updateSearch();
           filterInput.focus(); // Сохраняем фокус на поле
           toggleClearButton();
-          githubSearchBtn.classList.remove('visible'); // Скрываем кнопку GitHub
+          archiveSearchBtn.classList.remove('visible');
           
           // Не сужаем поле, так как оно в фокусе
         });
@@ -574,7 +571,7 @@ function createFilterInput(language) {
               filterInput.value = '';
               updateSearch();
               toggleClearButton();
-              githubSearchBtn.classList.remove('visible'); // Скрываем кнопку GitHub
+              archiveSearchBtn.classList.remove('visible');
               tagSuggestionsWrapper.classList.remove('visible');
               
               // Если фокус был в поле ввода, убираем его
@@ -810,6 +807,10 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
         <a href="/">Code With LLM</a>
       </div>
       <div class="menu">
+        <div class="discovery-links">
+          <a href="${language === 'uk' ? '/ua' : ''}/search/">${language === 'uk' ? 'Пошук' : 'Search'}</a>
+          <a href="${language === 'uk' ? '/ua' : ''}/tags/">${language === 'uk' ? 'Теми' : 'Topics'}</a>
+        </div>
         ${menuItems.map(item => {
           const isActive = activeMenu === item.id;
           const itemHtml = `
@@ -913,18 +914,10 @@ function createPage(title, content, activeMenu, posts = [], currentMonth = '', p
 }
 
 
-function createToolsContent(markdown) {
-  const content = mdToHtml(markdown).replace(
-    /<p>Closed or unmaintained projects: (.*?)<\/p>/g,
-    (_, entries) => {
-      const projects = entries.replace(/\.$/, '').split(' · ');
-      const items = projects.map(project => `<span>${project}</span>`).join('');
-      return `<p class="tools-archive">Closed or unmaintained projects: ${items}.</p>`;
-    }
-  );
-
+function createToolsContent(content) {
   return createSimpleContent(`
     <h1 class="post-headline">AI coding tools and agents</h1>
+    <p class="directory-links"><a href="/tools/alternatives/">Alternatives</a> · <a href="/guides/pricing/">Pricing</a> · <a href="/guides/">Guides</a></p>
     <form id="tools-filter" role="search" hidden>
       <input type="search" name="query" aria-label="Search tools" placeholder="Search tools and descriptions">
       <select name="category" aria-label="Category">
@@ -1060,6 +1053,7 @@ async function compile() {
     if (!fs.existsSync(jsDir)) fs.mkdirSync(jsDir);
     fs.copyFileSync('template/tools.js', path.join(jsDir, 'tools.js'));
     fs.copyFileSync('template/analytics.js', path.join(jsDir, 'analytics.js'));
+    fs.copyFileSync('template/search.js', path.join(jsDir, 'search.js'));
 
     const liteYtCssPath = path.join('.', 'template', 'lite-yt-embed.css');
     const liteYtJsPath = path.join('.', 'template', 'lite-yt-embed.js');
@@ -1100,6 +1094,7 @@ async function compile() {
     pairTranslations(engPosts, ukrPosts);
     const engTags = preparePosts(engPosts, 'en');
     const ukrTags = preparePosts(ukrPosts, 'uk');
+    const catalog = buildCatalog(fs.readFileSync('../Tools.md', 'utf8'), { en: engPosts, uk: ukrPosts });
 
     // Группируем посты по годам и месяцам
     const engGrouped = groupPostsByYearAndMonth(engPosts);
@@ -1117,6 +1112,10 @@ async function compile() {
     };
     writeTagArchives(engTags, ukrTags, 'en');
     writeTagArchives(ukrTags, engTags, 'uk');
+    for (const [language, posts, tags] of [['en', engPosts, engTags], ['uk', ukrPosts, ukrTags]]) {
+      writeDiscovery(publicDir, language, posts, tags, catalog.tools, (title, content, options) =>
+        createPageWithMenu(title, createSimpleContent(content), language === 'uk' ? 'ukr' : 'index', [], options));
+    }
 
     // Создаем архивные страницы для английской версии
     Object.entries(engGrouped).forEach(([year, months]) => {
@@ -1180,8 +1179,7 @@ async function compile() {
       }
     });
 
-    // Читаем Tools.md и README
-    const tools = fs.readFileSync('../Tools.md', 'utf8');
+    // Читаем README
     const about = mdToHtml(fs.readFileSync('../README.md', 'utf8'));
 
     // Создаем необходимые директории
@@ -1205,7 +1203,7 @@ async function compile() {
     
     fs.writeFileSync(
       path.join(publicDir, 'tools/index.html'), 
-      createPageWithMenu('AI Coding Tools, Agents, IDEs and Extensions', createToolsContent(tools), 'tools', [], {
+      createPageWithMenu('AI Coding Tools, Agents, IDEs and Extensions', createToolsContent(catalog.html), 'tools', [], {
         description: 'Find AI coding tools by category and project status. Browse CLI agents, IDEs, editor extensions, code review tools and web app builders.'
       })
     );

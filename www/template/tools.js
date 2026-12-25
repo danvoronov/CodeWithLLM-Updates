@@ -19,14 +19,16 @@
         group = label;
         category.add(new Option('– ' + group, group));
       }
-      const text = [title, group, ...Array.from(row.cells, cell => cell.textContent)].join(' ');
+      const text = [title, group, row.dataset.aliases, ...Array.from(row.cells, cell =>
+        cell.textContent.replace(cell.querySelector('.tool-posts')?.textContent || '', ''))].join(' ');
       return { row, group, text: text.toLowerCase() };
     });
 
     const archive = table.nextElementSibling?.matches('.tools-archive')
       ? table.nextElementSibling : null;
     const projects = Array.from(archive?.children || [], item => ({
-      item, text: (title + ' ' + item.textContent).toLowerCase()
+      item, text: (title + ' ' + item.dataset.aliases + ' ' +
+        item.textContent.replace(item.querySelector('.tool-posts')?.textContent || '', '')).toLowerCase()
     }));
     return { heading, title, table, rows, archive, projects };
   });
@@ -72,9 +74,37 @@
     output.textContent = count ? `${count} ${count === 1 ? 'tool' : 'tools'}` : 'No matching tools';
   }
 
+  function restore() {
+    const hash = location.hash.slice(1);
+    const target = document.getElementById(hash);
+    const params = new URLSearchParams(hash);
+    query.value = params.get('q') || '';
+    for (const select of [category, status]) {
+      select.value = params.get(select.name) || '';
+      if (select.selectedIndex < 0) select.selectedIndex = 0;
+    }
+    filter();
+    if (target && catalog.contains(target)) {
+      requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+    }
+  }
+
+  function update() {
+    filter();
+    const params = new URLSearchParams();
+    if (query.value.trim()) params.set('q', query.value.trim());
+    for (const select of [category, status]) {
+      if (select.value) params.set(select.name, select.value);
+    }
+    const url = new URL(location.href);
+    url.hash = params.toString();
+    history.replaceState(null, '', url);
+  }
+
   form.addEventListener('submit', event => event.preventDefault());
-  form.addEventListener('input', filter);
-  form.addEventListener('reset', () => requestAnimationFrame(filter));
+  form.addEventListener('input', update);
+  form.addEventListener('reset', () => requestAnimationFrame(update));
+  window.addEventListener('hashchange', restore);
   form.hidden = false;
-  filter();
+  restore();
 })();

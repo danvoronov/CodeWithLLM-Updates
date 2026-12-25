@@ -280,6 +280,8 @@ body {
   .nav .menu {
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
     gap: 25px;
     padding-top: 30px;    
     width: 100%;
@@ -299,6 +301,12 @@ body {
   .nav a.active {
     background-color: rgba(255, 167, 90, 0.2);
     color: white;
+  }
+  .discovery-links {
+    display: flex;
+    font-size: 0.95rem;
+    border-bottom: 1px solid #424647;
+    padding-bottom: 0.5rem;
   }
   .github-stars {
     position: fixed;
@@ -811,6 +819,10 @@ body {
     margin: 1.2em 0 0;
     font-size: 1em;
   }
+  .post-tools {
+    margin-bottom: 1rem;
+    font-size: 0.95em;
+  }
 
   .post-footer ul {
     margin-top: 0.4em;
@@ -892,6 +904,93 @@ body {
     margin-bottom: 1.25rem;
   }
 
+  .directory {
+    max-width: 48rem;
+    margin: auto;
+    line-height: 1.55;
+  }
+
+  .directory h1 {
+    font-size: 1.5em;
+    line-height: 1.2;
+  }
+
+  .directory h2 {
+    font-size: 1.16em;
+    line-height: 1.35;
+  }
+
+  .directory-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .alternate-language { margin-left: auto; }
+  .guide-list { list-style: none; padding: 0; }
+  .guide-list a { font-weight: 600; }
+  .guide-list p, #search-results p { margin: 0.3rem 0 1rem; font-size: 0.92em; }
+  .topic-list { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+  .topic-list a {
+    background: #f3f3f3;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.35rem;
+    color: #333;
+    font-size: 1rem;
+    text-decoration: none;
+  }
+  .topic-list span { margin-left: 0.2rem; color: #666; }
+  .topic-list a:hover, .topic-list a:focus { background: #ffe3b7; }
+  #archive-search { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .search-filters {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .search-filters select, .directory .search-filters button {
+    flex: 1 1 auto;
+    font: inherit;
+    font-size: 1rem;
+    padding: 0.45rem;
+    background: white;
+    border: 1px solid #bbb;
+    border-radius: 0.35rem;
+    color: inherit;
+  }
+  .search-filters select:disabled { opacity: 0.55; }
+  .directory .search-filters button:hover { background: #ffe3b7; }
+  .timeline time { display: block; font-size: 0.9rem; color: #666; }
+  #archive-search input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 0.5rem;
+    border-radius: 0.35rem;
+    border: 1px solid #999;
+  }
+  .directory button {
+    background: #333;
+    color: white;
+    border: 0;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.35rem;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .directory button:hover { background: #555; }
+  .search-hint, #search-results small { font-size: 0.95rem; color: #555; }
+  #search-results article { padding-top: 0.75rem; border-top: 1px solid #ddd; }
+  #search-results h2 { font-size: 1em; margin: 0.3rem 0; }
+  .directory blockquote { border-left: 3px solid #d27546; margin: 1em 0; padding-left: 1em; }
+  .directory table { font-size: 0.9em; }
+  .directory table td a { white-space: normal; }
+  @media (max-width: 768px) {
+    .directory { font-size: 1.05rem; }
+    .directory table :is(th, td) { padding: 0.35rem; overflow-wrap: anywhere; }
+  }
+
   #tools-filter :is(input, select, button) {
     box-sizing: border-box;
     min-width: 0;
@@ -918,6 +1017,22 @@ body {
   #tools-catalog td a {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  #tools-catalog .tool-posts {
+    display: block;
+    margin-top: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: normal;
+  }
+  #tools-catalog .tools-archive .tool-posts {
+    display: inline;
+    margin-left: 0.4rem;
+  }
+  #tools-catalog :target {
+    scroll-margin-top: 5rem;
+    background: #fff0ca;
+    outline: 2px solid #d27546;
   }
 
   @media (max-width: 768px) {
@@ -1048,7 +1163,7 @@ body {
     top: -1px;
     left: 306px;
     z-index: 1000;
-    width: 550px;
+    width: min(550px, calc(100% - 326px));
     transition: width 0.3s ease;
     display: flex;
     align-items: flex-start;
@@ -1058,6 +1173,7 @@ body {
   
   /* Контейнер для поля ввода и кнопки очистки */
   .input-container {
+    min-width: 0;
     width: 100%; /* Занимает всю доступную ширину */
     max-width: 350px; /* Ограничиваем максимальную ширину */
     position: relative;
@@ -1066,6 +1182,8 @@ body {
   }
 
   .posts-filter {
+    min-width: 0;
+    box-sizing: border-box;
     width: 100px;
     padding: 8px 16px;
     padding-right: 26px;
@@ -1090,9 +1208,8 @@ body {
     width: 100%; /* Расширяется на всю ширину контейнера */
   }
   
-  /* Кнопка поиска в GitHub */
-  .github-search-btn {
-    display: none;
+  .archive-search-btn {
+    visibility: hidden;
     padding: 8px 15px;
     margin-left: 8px;
     background: rgba(51, 51, 51, 0.95);
@@ -1116,28 +1233,17 @@ body {
     will-change: transform;
   }
   
-  .github-search-btn.visible {
-    display: flex; /* Используем flex вместо inline-flex */
+  .archive-search-btn.visible {
+    visibility: visible;
     opacity: 1;
     transform: translateX(0);
   }
   
-  .github-search-btn:hover {
+  .archive-search-btn:hover {
     background: #555;
     border-color: rgba(131, 227, 186, 0.5);
   }
   
-  .github-search-btn:focus {
-    outline: none;
-    border-color: rgba(131, 227, 186, 0.5);
-  }
-  
-  .github-search-btn svg {
-    width: 16px;
-    height: 16px;
-    margin-right: 6px;
-    fill: currentColor;
-  }
   
   /* Кнопка очистки фильтра */
   .clear-filter {
@@ -1182,7 +1288,7 @@ body {
       left: 81px;
       top: 9px;
       z-index: 1000;
-      width: 400px; /* Увеличиваем ширину для мобильных */
+      width: min(400px, calc(100% - 96px));
     }
     
     .input-container {
@@ -1198,20 +1304,9 @@ body {
       width: 100%; /* Расширяется на всю ширину контейнера */
     }
     
-    .github-search-btn {
+    .archive-search-btn {
       padding: 6px 12px;
       font-size: 14px;
-      left: 260px; /* Позиция для мобильных */
-      height: 100%; /* Высота как у поля ввода */
-      border-width: 2px;
-      display: flex; /* Всегда flex для выравнивания содержимого */
-      align-items: center; /* Центрируем содержимое по вертикали */
-    }
-    
-    .github-search-btn svg {
-      width: 14px;
-      height: 14px;
-      margin-right: 4px;
     }
   }
 
@@ -1227,7 +1322,8 @@ body {
   /* Стили для панели тегов-подсказок */
   .tags-suggestions {
     margin-top: 8px;
-    width: 140%;
+    width: 100%;
+    box-sizing: border-box;
     max-width: 600px;
     text-align: center;
     display: none;

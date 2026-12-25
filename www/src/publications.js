@@ -9,11 +9,16 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-function textOf(html) {
-  return html.replace(tagPattern, '').replace(/<[^>]+>/g, '')
-    .replace(/https?:\/\/\S+/gi, '').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+function plainText(html, omitUrls = false) {
+  const text = html.replace(/<br\s*\/?>|<\/(?:p|li|h[1-6]|td|th)>/gi, ' ').replace(/<[^>]+>/g, '');
+  return (omitUrls ? text.replace(/https?:\/\/\S+/gi, '') : text)
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ').trim();
+}
+
+function textOf(html) {
+  return plainText(html.replace(tagPattern, ''), true);
 }
 
 function shorten(text, limit) {
@@ -88,9 +93,13 @@ function preparePosts(posts, language) {
   }
   for (const post of posts) {
     post.html = post.html.replace(tagPattern, (_, label) => {
-      const url = tags.get(label.toLowerCase()).path || post.archive + '?tag=' + encodeURIComponent(label);
+      const url = tags.get(label.toLowerCase()).path || prefix + 'search/#q=%23' + encodeURIComponent(label);
       return `<a class="post-tag" href="${url}">#${label}</a>`;
     });
+    post.body = articleBody(post);
+    const indexed = indexSections(post.body);
+    post.searchText = indexed.text;
+    post.sections = indexed.sections;
     const candidates = posts.filter(other => other !== post && other !== post.previous && other !== post.next);
     const score = other => {
       let points = 0;
@@ -131,12 +140,12 @@ function pairTranslations(english, ukrainian) {
 
 function articleBody(post) {
   const ids = new Set();
-  function anchor(title) {
+  function heading(tag, title) {
     const slug = 'section-' + textOf(title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
     let id = slug;
     for (let i = 2; ids.has(id); i++) id = slug + '-' + i;
     ids.add(id);
-    return `<a class="heading-anchor" id="${id}" href="#${id}" aria-label="Permalink">#</a>`;
+    return `<${tag} data-section="${id}">${title}<a class="heading-anchor" id="${id}" href="#${id}" aria-label="Permalink">#</a></${tag}>`;
   }
   // Promote the opening line only when the complete plain text is retained.
   let body = post.html.replace(/^<p>((?:<strong>)?[^<]+(?:<\/strong>)?)(<\/p>|<br>\s*)/,
@@ -144,10 +153,26 @@ function articleBody(post) {
       ? end === '</p>' ? '' : '<p>' : match);
   body = body.replace(/<h([1-6])>(.*?)<\/h\1>/g, (_, level, title) => {
     const tag = 'h' + Math.max(2, Number(level));
-    return `<${tag}>${title}${anchor(title)}</${tag}>`;
+    return heading(tag, title);
   });
   return body.replace(/(<p>|<br>\s*)<strong>((?:(?!<\/strong>).)+)<\/strong>(?=<br>|<\/p>)/g,
-    (_, start, title) => `${start}<strong>${title}${anchor(title)}</strong>`);
+    (_, start, title) => start + heading('strong', title));
+}
+
+// Keep offsets in the exact text shipped to the browser, including Unicode titles.
+function indexSections(body) {
+  const parts = body.replace(/<a class="heading-anchor" [^>]+>#<\/a>/g, '')
+    .split(/<(?:strong|h[2-6]) data-section="([^"]+)">/);
+  let text = plainText(parts[0]);
+  const sections = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    const fragment = parts[i + 1];
+    const title = plainText(fragment.split(/<\/(?:strong|h[2-6])>/, 1)[0]);
+    if (text) text += ' ';
+    sections.push({ id: parts[i], title, start: text.length });
+    text += plainText(fragment);
+  }
+  return { text, sections };
 }
 
 function postFooter(post, language, ui) {
@@ -156,6 +181,8 @@ function postFooter(post, language, ui) {
     ? (uk ? 'Схожі публікації' : 'Related posts') : (uk ? 'Читайте також' : 'More to read');
   const link = other => `<a href="${other.path}">${escapeHtml(other.headline)}</a>`;
   return `<footer class="post-footer">
+    ${post.tools.length ? `<div class="post-tools">${uk ? 'Інструменти' : 'Tools'} · ${post.tools.map(tool =>
+      `<a href="/tools/#${tool.id}">${escapeHtml(tool.name)}</a>`).join(' · ')}</div>` : ''}
     <div class="post-neighbors">
       ${post.previous ? `<div>← ${ui.previous}<br>${link(post.previous)}</div>` : ''}
       ${post.next ? `<div>${ui.next} →<br>${link(post.next)}</div>` : ''}
@@ -167,4 +194,4 @@ function postFooter(post, language, ui) {
   </footer>`;
 }
 
-module.exports = { setPaths, preparePosts, pairTranslations, articleBody, postFooter, escapeHtml };
+module.exports = { setPaths, preparePosts, pairTranslations, postFooter, escapeHtml, plainText };
