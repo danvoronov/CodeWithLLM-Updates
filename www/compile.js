@@ -593,7 +593,7 @@ function createMonthArchivePage(posts, month, year, language, monthsData, curren
   const monthKey = currentMonth || `${year}-${String(month).padStart(2, '0')}`;
   const postsForMonth = [...posts].sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  return createPage(title, `
+  return createPageWithMenu(title, `
     <div class="container" style="grid-template-columns: 1fr">
       ${createArchiveNavigation(monthsData, currentMonth, language)}
       ${postsForMonth.map(post => {
@@ -609,11 +609,11 @@ function createMonthArchivePage(posts, month, year, language, monthsData, curren
       }).join('\n')}
       ${createArchiveNavigation(monthsData, currentMonth, language)}
     </div>
-  `, language === 'uk' ? 'ukr' : 'index', allPosts, currentMonth, '', {
+  `, language === 'uk' ? 'ukr' : 'index', allPosts, {
     path: basePath + monthKey + '/',
     alternate: translations[year]?.[month] && (language === 'uk' ? '/' : '/ua/') + monthKey + '/',
     description: title + ' — ' + siteConfig.descriptions[language === 'uk' ? 'ukr' : 'index']
-  });
+  }, monthKey);
 }
 
 function writeTagArchives(tags, translations, language) {
@@ -737,63 +737,60 @@ function createBlogContent(posts, language) {
   `;
 }
 
-function generateArchiveMenu(posts, language, currentMonth = '') {
-  const groupedByYear = groupPostsByYearAndMonth(posts);
+function generateArchiveMenu(groupedByYear, language, isActive, currentMonth) {
   const years = Object.keys(groupedByYear).sort().reverse();
   const basePath = language === 'uk' ? '/ua/' : '/';
 
   return `
     <div class="menu-archive">
       ${years.map((year, index) => {
-        const isCollapsible = year === '2024' || year === '2025' || index > 0;
-        const isCurrentMonthInYear = currentMonth.startsWith(`${year}-`);
-        const monthsHtml = `
-          <div class="menu-archive-months">
-            ${Object.keys(groupedByYear[year])
-              .sort().reverse()
-              .map(month => {
-                const monthKey = `${year}-${month}`;
-                const isActive = monthKey === currentMonth;
-                return `
-                  <a href="${basePath}${monthKey}/" 
-                     class="menu-archive-month${isActive ? ' active' : ''}" 
-                     title="${getMonthName(month, language)}">
-                    ${month}
-                  </a>
-                `;
-              }).join('')}
-          </div>
-        `;
-
-        if (isCollapsible) {
-          const isOpen = isCurrentMonthInYear ? ' open' : '';
-          return `
-            <details class="menu-archive-year"${isOpen}>
-              <summary class="menu-archive-summary">
-                <h4>${year}</h4>
-                <span class="toggle-icon">▸</span>
-              </summary>
-              ${monthsHtml}
-            </details>
-          `;
-        } else {
-          return `
-            <div class="menu-archive-year">
+        const open = isActive && (currentMonth ? currentMonth.startsWith(`${year}-`) : index === 0);
+        const months = Object.keys(groupedByYear[year]).sort().reverse().map(month => {
+          const monthKey = `${year}-${month}`;
+          const active = isActive && monthKey === currentMonth;
+          const label = `${getMonthName(month, language)} ${year}`;
+          return `<a href="${basePath}${monthKey}/" class="menu-archive-month${active ? ' active' : ''}" title="${label}" aria-label="${label}"${active ? ' aria-current="page"' : ''}>${month}</a>`;
+        }).join('');
+        return `
+          <details class="menu-archive-year"${open ? ' open' : ''}>
+            <summary class="menu-archive-summary">
               <h4>${year}</h4>
-              ${monthsHtml}
-            </div>
-          `;
-        }
+              <span class="toggle-icon" aria-hidden="true">▸</span>
+            </summary>
+            <div class="menu-archive-months">${months}</div>
+          </details>
+        `;
       }).join('\n')}
     </div>
   `;
 }
 
-function generateMenu(activeMenu, posts = [], currentMonth = '') {
+function generateMenu(activeMenu, archives, currentMonth = '') {
+  const uk = activeMenu === 'ukr';
+  const prefix = uk ? '/ua' : '';
 
-  const activeItem = menuItems.find(item => item.id === activeMenu) || menuItems[0];
-  const language = activeItem.lang || 'en';
+  function menuItem(id) {
+    const item = menuItems.find(entry => entry.id === id);
+    const active = activeMenu === id;
+    const link = `<a href="${item.path}" class="${active ? 'active' : ''}">${item.text}</a>`;
+    if (!item.showArchive) return link;
 
+    return `
+      <div class="menu-updates" lang="${item.lang}">
+        <div class="menu-updates-title">
+          ${link}
+          <a href="${item.path}feed.xml" class="rss-link" data-subscribe="rss" title="RSS Feed" target="_blank">
+            <svg viewBox="0 0 8 8" width="12" height="12">
+              <circle cx="2" cy="6" r="1" fill="currentColor"/>
+              <path d="m 1,4 a 3,3 0 0 1 3,3 h 1 a 4,4 0 0 0 -4,-4 z" fill="currentColor"/>
+              <path d="m 1,2 a 5,5 0 0 1 5,5 h 1 a 6,6 0 0 0 -6,-6 z" fill="currentColor"/>
+            </svg>
+          </a>
+        </div>
+        ${generateArchiveMenu(archives[item.lang], item.lang, active, currentMonth)}
+      </div>
+    `;
+  }
 
   return `
     <div class="menu-wrapper">
@@ -808,38 +805,15 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
         <a href="/">Code With LLM</a>
       </div>
       <div class="menu">
+        ${menuItem('tools')}
+        ${menuItem('index')}
+        ${menuItem('ukr')}
         <div class="discovery-links">
-          <a href="${language === 'uk' ? '/ua' : ''}/search/">${language === 'uk' ? 'Пошук' : 'Search'}</a>
-          <a href="${language === 'uk' ? '/ua' : ''}/tags/">${language === 'uk' ? 'Теми' : 'Topics'}</a>
-          <a href="${language === 'uk' ? '/ua' : ''}/popular/">${language === 'uk' ? 'Популярне' : 'Popular'}</a>
+          <a href="${prefix}/tags/"><span aria-hidden="true">🏷️</span> ${uk ? 'Теми' : 'Topics'}</a>
+          <a href="${prefix}/popular/"><span aria-hidden="true">👀</span> ${uk ? 'Найчитаніше' : 'Most Read'}</a>
+          <a class="discovery-search" href="${prefix}/search/"><span aria-hidden="true">🔍</span> ${uk ? 'Пошук' : 'Search'}</a>
         </div>
-        ${menuItems.map(item => {
-          const isActive = activeMenu === item.id;
-          const itemHtml = `
-            <span style="display: flex; align-items: center;">
-              <a href="${item.path}" 
-                 class="${isActive ? 'active' : ''}">
-                ${item.text}
-              </a>
-              ${(item.id === 'index' || item.id === 'ukr') ? `<a href="/${item.id === 'ukr' ? 'ua/' : ''}feed.xml" 
-                   class="rss-link" 
-                   data-subscribe="rss"
-                   title="RSS Feed"
-                   target="_blank">
-                  <svg viewBox="0 0 8 8" width="12" height="12">
-                    <circle cx="2" cy="6" r="1" fill="currentColor"/>
-                    <path d="m 1,4 a 3,3 0 0 1 3,3 h 1 a 4,4 0 0 0 -4,-4 z" fill="currentColor"/>
-                    <path d="m 1,2 a 5,5 0 0 1 5,5 h 1 a 6,6 0 0 0 -6,-6 z" fill="currentColor"/>
-                  </svg>
-                </a>` : ''}
-            </span>
-          `;
-
-          if (isActive && item.showArchive && posts.length > 0) {
-            return itemHtml + generateArchiveMenu(posts, language, currentMonth);
-          }
-          return itemHtml;
-        }).join('\n')}
+        ${menuItem('about')}
       </div>
       <div class="copyright"><a href="https://danvoronov.com">© Dan Voronov</a></div>
     </div>
@@ -881,7 +855,7 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
     </script>`;
 }
 
-function createPage(title, content, activeMenu, posts = [], currentMonth = '', preGeneratedMenu = '', options = {}) {
+function createPage(title, content, activeMenu, posts, menu, options) {
   if (options.feedPosts) {
     const language = activeMenu === 'ukr' ? 'uk' : 'en';
     fs.writeFileSync(path.join(publicDir, options.path, 'feed.xml'),
@@ -914,7 +888,7 @@ function createPage(title, content, activeMenu, posts = [], currentMonth = '', p
   </head>
   <body>
     <div class="wrapper">
-    ${preGeneratedMenu || generateMenu(activeMenu, posts, currentMonth)}
+    ${menu}
       ${(activeMenu === 'index' || activeMenu === 'ukr') && posts.length > 1 ? createFilterInput(activeMenu === 'ukr' ? 'uk' : 'en') : ''}
       ${content}
     </div>
@@ -1115,16 +1089,18 @@ async function compile() {
     // Группируем посты по годам и месяцам
     const engGrouped = groupPostsByYearAndMonth(engPosts);
     const ukrGrouped = groupPostsByYearAndMonth(ukrPosts);
+    const archives = { en: engGrouped, uk: ukrGrouped };
 
     // Предварительно генерируем меню для всех страниц
     const menus = {};
     menuItems.forEach(item => {
-      menus[item.id] = generateMenu(item.id, item.showArchive ? (item.id === 'ukr' ? ukrPosts : engPosts) : []);
+      menus[item.id] = generateMenu(item.id, archives);
     });
 
     // Создаем функцию для создания страницы с правильным меню
-    createPageWithMenu = (title, content, activeMenu, posts = [], options = {}) => {
-      return createPage(title, content, activeMenu, posts, '', menus[activeMenu] || menus['index'], options);
+    createPageWithMenu = (title, content, activeMenu, posts = [], options = {}, currentMonth = '') => {
+      const menu = currentMonth ? generateMenu(activeMenu, archives, currentMonth) : menus[activeMenu];
+      return createPage(title, content, activeMenu, posts, menu, options);
     };
     writeTagArchives(engTags, ukrTags, 'en');
     writeTagArchives(ukrTags, engTags, 'uk');
