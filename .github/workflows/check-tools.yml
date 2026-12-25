@@ -1,0 +1,25 @@
+name: Check Tools catalog
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Check links and GitHub archives
+        run: node www/check-tools.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

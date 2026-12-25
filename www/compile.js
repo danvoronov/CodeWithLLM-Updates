@@ -917,6 +917,35 @@ function createPage(title, content, activeMenu, posts = [], currentMonth = '', p
 }
 
 
+function createToolsContent(markdown) {
+  const content = mdToHtml(markdown).replace(
+    /<p>Closed or unmaintained projects: (.*?)<\/p>/g,
+    (_, entries) => {
+      const projects = entries.replace(/\.$/, '').split(' · ');
+      const items = projects.map(project => `<span>${project}</span>`).join('');
+      return `<p class="tools-archive">Closed or unmaintained projects: ${items}.</p>`;
+    }
+  );
+
+  return createSimpleContent(`
+    <form id="tools-filter" role="search" hidden>
+      <input type="search" name="query" aria-label="Search tools" placeholder="Search tools and descriptions">
+      <select name="category" aria-label="Category">
+        <option value="">All categories</option>
+      </select>
+      <select name="status" aria-label="Project status">
+        <option value="">All statuses</option>
+        <option value="listed">Main listings</option>
+        <option value="archive">Closed or unmaintained</option>
+      </select>
+      <button type="reset">Reset</button>
+      <output aria-live="polite"></output>
+    </form>
+    <div id="tools-catalog">${content}</div>
+    <script src="/js/tools.js" defer></script>
+  `);
+}
+
 function createSimpleContent(content) {
   return `
     <div class="static-container">
@@ -1037,6 +1066,7 @@ async function compile() {
     const jsDir = path.join(publicDir, 'js');
     if (!fs.existsSync(cssDir)) fs.mkdirSync(cssDir);
     if (!fs.existsSync(jsDir)) fs.mkdirSync(jsDir);
+    fs.copyFileSync('template/tools.js', path.join(jsDir, 'tools.js'));
 
     const liteYtCssPath = path.join('.', 'template', 'lite-yt-embed.css');
     const liteYtJsPath = path.join('.', 'template', 'lite-yt-embed.js');
@@ -1153,7 +1183,7 @@ async function compile() {
     });
 
     // Читаем Tools.md и README
-    const tools = fs.existsSync('../Tools.md') ? mdToHtml(fs.readFileSync('../Tools.md', 'utf8')) : '';
+    const tools = fs.readFileSync('../Tools.md', 'utf8');
     const about = mdToHtml(fs.readFileSync('../README.md', 'utf8'));
 
     // Создаем необходимые директории
@@ -1177,7 +1207,7 @@ async function compile() {
     
     fs.writeFileSync(
       path.join(publicDir, 'tools/index.html'), 
-      createPageWithMenu('Tools - CodeWithLLM', createSimpleContent(tools), 'tools')
+      createPageWithMenu('Tools - CodeWithLLM', createToolsContent(tools), 'tools')
     );
     
     fs.writeFileSync(

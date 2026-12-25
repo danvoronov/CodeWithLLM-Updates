@@ -833,6 +833,50 @@ body {
     font-size: 1.3rem;
   }
 
+  #tools-filter:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  #tools-filter :is(input, select, button) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0.6rem 0.75rem;
+    font: inherit;
+    color: inherit;
+    background: white;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+  }
+
+  #tools-filter input { flex: 2 1 17rem; }
+  #tools-filter select { flex: 1 1 12rem; }
+  #tools-filter button { background: #f5f5f5; cursor: pointer; }
+  #tools-filter button:hover { background: #ffe3b7; }
+  #tools-filter output { font-variant-numeric: tabular-nums; }
+
+  .tools-archive span:not([hidden]) ~ span:not([hidden])::before {
+    content: ' · ';
+  }
+
+  #tools-catalog td a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 768px) {
+    #tools-filter { margin-top: 2.5rem; }
+    #tools-filter :is(input, select) { flex-basis: 100%; }
+    #tools-catalog table { table-layout: fixed; font-size: 1rem; }
+    #tools-catalog :is(td, th) { padding: 6px; overflow-wrap: anywhere; }
+  }
+
   .static-content img {
     max-width: 100%;
     height: auto;

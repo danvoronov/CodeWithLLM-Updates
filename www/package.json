@@ -2,7 +2,8 @@
   "name": "markdown-blog",
   "version": "1.0.0",
   "scripts": {
-    "build": "node compile.js"
+    "build": "node compile.js",
+    "check:tools": "node check-tools.mjs"
   },
   "author": "Dan Voronov",
   "license": "MIT",
