@@ -758,7 +758,7 @@ body {
   }
 
   /* Когда фильтр отсутствует, теги не должны выглядеть кликабельными */
-  body:not(:has(.filter-wrapper)) .post-tag {
+  body:not(:has(.filter-wrapper)) span.post-tag {
     cursor: default;
     pointer-events: none;
   }
@@ -771,6 +771,56 @@ body {
   .post-tag::before {
     content: "🏷️";
     font-size: 1em;
+  }
+
+  .post-headline,
+  .tag-summary h2 {
+    margin: 0 0 0.7em;
+    font-size: 1.22em;
+    line-height: 1.3;
+  }
+
+  .tag-summary {
+    padding-bottom: 20px;
+  }
+
+  .heading-anchor {
+    margin-left: 0.35em;
+    scroll-margin-top: 6rem;
+    color: inherit;
+    text-decoration: none;
+    opacity: 0.4;
+  }
+
+  .heading-anchor:hover,
+  .heading-anchor:focus,
+  .heading-anchor:target {
+    opacity: 1;
+    text-decoration: underline;
+  }
+
+  .post-footer {
+    margin-top: 2rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid #ddd;
+    font-size: 0.83em;
+    line-height: 1.5;
+  }
+
+  .post-footer h2 {
+    margin: 1.2em 0 0;
+    font-size: 1em;
+  }
+
+  .post-footer ul {
+    margin-top: 0.4em;
+    padding-left: 1.2em;
+  }
+
+  .post-neighbors {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 1rem;
   }
 
   .site-description-wrapper {

@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const mdToHtml = require('./src/md2html');
+const { setPaths, preparePosts, pairTranslations, articleBody, postFooter, escapeHtml } = require('./src/publications');
+const { metadata, writeSitemap } = require('./src/metadata');
 const { posts_source, siteUrl, ALLOWED_EXTENSIONS, menuItems, postsConfig, siteConfig, commentsConfig, githubConfig } = require('./config');
 
 const publicDir = path.join(__dirname, 'public');
@@ -125,6 +127,7 @@ function processLanguagePosts(langConfig) {
           title: file.match(/^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}/) ? formatPostTitle(file) : file.replace('.md', ''),
           content,
           rawContent: cleanContent,
+          sourceDate: rawContent.match(/^<!--\s*date:\s*([\dT:-]+)/)?.[1],
           date,
           month: monthNum
         });
@@ -132,7 +135,7 @@ function processLanguagePosts(langConfig) {
     });
   });
   
-  return posts.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return posts.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function copyImages(sourcePath, targetPath) {
@@ -179,7 +182,7 @@ function generatePostId(post, language) {
   const date = new Date(post.date);
   const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const timeStr = `${String(date.getHours()).padStart(2, '0')}-${String(date.getMinutes()).padStart(2, '0')}`;
-  return `post-${language === 'uk' ? 'ua-' : ''}${dateStr}_${timeStr}`;
+  return `post-${language === 'uk' ? 'ua-' : ''}${dateStr}_${timeStr}${post.suffix}`;
 }
 
 function groupPostsByYearAndMonth(posts) {
@@ -205,11 +208,6 @@ function getMonthTitle(params, language) {
   const { year, month } = params;
   const monthName = postsConfig.monthNames[language === 'uk' ? 'uk' : 'en'][month - 1];
   return `${monthName} ${year}`;
-}
-
-function getPostSlug(post) {
-  const date = new Date(post.date);
-  return `${date.getDate()}_${String(date.getHours()).padStart(2, '0')}-${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function createCommentsSection(post, language) {
@@ -244,20 +242,20 @@ function createCommentsLink(post, language, path) {
 let createPageWithMenu;
 
 function createPostPage(post, language) {
-  // Создаем копию поста с обработанным контентом для одиночной страницы
-  const singlePost = {
-    ...post,
-    content: mdToHtml(removeMetaTags(post.rawContent || ''), true) // Передаем true для isSinglePost
-  };
+  const image = post.html.match(/<img src="(\/img\/[^"/]+\.(?:png|jpe?g|webp|gif))"/i)?.[1];
 
   return createPageWithMenu(
-    post.title, 
+    post.headline,
     `<div class="post" data-title="${post.title.date}" data-time="${post.title.time}">
-      ${singlePost.content}
+      <h1 class="post-headline">${escapeHtml(post.headline)}</h1>
+      ${articleBody(post)}
+      ${postFooter(post, language, siteConfig.ui[language])}
       ${createCommentsSection(post, language)}
     </div>`, 
     language==='uk'?'ukr':'index', 
-    [post]
+    [post],
+    { path: post.path, alternate: post.alternate, description: post.description, article: post,
+      image: image && fs.existsSync(path.join(publicDir, image)) ? image : undefined }
   );
 }
 
@@ -442,8 +440,7 @@ function createFilterInput(language) {
             chip.addEventListener('click', () => {
               filterInput.value = tag;
               filterInput.focus();
-              updateSearch();
-              toggleClearButton();
+              filterInput.dispatchEvent(new Event('input', { bubbles: true }));
               // Не скрываем панель после клика на тег, чтобы можно было выбрать другой тег
             });
             
@@ -522,7 +519,7 @@ function createFilterInput(language) {
           });
           lastHighlightedPosts = [];
           
-          if (searchText.length >= minChars) {
+          if (searchText.length >= minChars || /^#.$/.test(searchText)) {
             // Запоминаем положение
             lastScrollPosition = window.scrollY;
             
@@ -562,10 +559,11 @@ function createFilterInput(language) {
         
         // Инициализация
         createTagChips();
-        filterInput.addEventListener('input', () => {
-          updateSearch();
-          toggleClearButton();
-        });
+        const tag = new URLSearchParams(location.search).get('tag');
+        if (tag && Array.from(document.querySelectorAll('.post-tag')).some(item => item.textContent === '#' + tag)) {
+          filterInput.value = '#' + tag;
+          filterInput.dispatchEvent(new Event('input'));
+        }
         
         // Очистка фильтра при нажатии Escape
         document.addEventListener('keydown', function(e) {
@@ -592,7 +590,7 @@ function createFilterInput(language) {
   `;
 }
 
-function createMonthArchivePage(posts, month, year, language, monthsData, currentMonth, allPosts) {
+function createMonthArchivePage(posts, month, year, language, monthsData, currentMonth, allPosts, translations) {
   const title = `${getMonthTitle({year: parseInt(year), month: parseInt(month)}, language)}`;
   const basePath = language === 'uk' ? '/ua/' : '/';
   const monthKey = currentMonth || `${year}-${String(month).padStart(2, '0')}`;
@@ -602,8 +600,7 @@ function createMonthArchivePage(posts, month, year, language, monthsData, curren
     <div class="container" style="grid-template-columns: 1fr">
       ${createArchiveNavigation(monthsData, currentMonth, language)}
       ${postsForMonth.map(post => {
-        const postSlug = getPostSlug(post);
-        const fullPath = `${basePath}${monthKey}/${postSlug}/`;
+        const fullPath = post.path;
         return `
         <div class="post-wrapper">
           <div class="post" data-title="${post.title.date}" data-time="${post.title.time}" data-date="${post.date}" data-post-url="${fullPath}">
@@ -615,7 +612,34 @@ function createMonthArchivePage(posts, month, year, language, monthsData, curren
       }).join('\n')}
       ${createArchiveNavigation(monthsData, currentMonth, language)}
     </div>
-  `, language === 'uk' ? 'ukr' : 'index', allPosts, currentMonth);
+  `, language === 'uk' ? 'ukr' : 'index', allPosts, currentMonth, '', {
+    path: basePath + monthKey + '/',
+    alternate: translations[year]?.[month] && (language === 'uk' ? '/' : '/ua/') + monthKey + '/',
+    description: title + ' — ' + siteConfig.descriptions[language === 'uk' ? 'ukr' : 'index']
+  });
+}
+
+function writeTagArchives(tags, translations, language) {
+  const uk = language === 'uk';
+  for (const [key, tag] of tags) {
+    if (!tag.path) continue;
+    const title = '#' + tag.label + (uk ? ' — програмування з ШІ' : ' — AI coding updates');
+    const description = (uk ? 'Публікації за тегом ' : 'Posts tagged ') + '#' + tag.label + ' — ' +
+      tag.posts.slice(0, 2).map(post => post.headline).join(' · ');
+    const content = `<div class="container" style="grid-template-columns: 1fr">
+      <div class="archive-header"><h1>#${tag.label}</h1></div>
+      <div class="posts">${tag.posts.map(post => `<div class="post-wrapper">
+        <div class="post tag-summary" data-title="${post.title.date}" data-time="${post.title.time}" data-post-url="${post.path}">
+          <h2><a href="${post.path}">${escapeHtml(post.headline)}</a></h2>
+          ${post.description === post.headline ? '' : '<p>' + escapeHtml(post.description) + '</p>'}
+        </div>
+      </div>`).join('\n')}</div>
+    </div>`;
+    const dir = path.join(publicDir, tag.path);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), createPageWithMenu(title, content, uk ? 'ukr' : 'index',
+      tag.posts, { path: tag.path, alternate: translations.get(key)?.path, description }));
+  }
 }
 
 function createArchiveNavigation(monthsData, currentMonth, language) {
@@ -699,12 +723,7 @@ function createBlogContent(posts, language) {
     <div class="container" style="grid-template-columns: 1fr">
       <div class="posts">
         ${recentPosts.map(post => {
-          const postSlug = getPostSlug(post);
-          const date = new Date(post.date);
-          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-          const relativePath = language === 'uk' ? 
-            `/ua/${monthKey}/${postSlug}/` : 
-            `/${monthKey}/${postSlug}/`;
+          const relativePath = post.path;
           const fullPath = `${siteUrl}${relativePath.substring(1)}`;
           return `
           <div class="post-wrapper">
@@ -858,38 +877,14 @@ function generateMenu(activeMenu, posts = [], currentMonth = '') {
     </script>`;
 }
 
-function createPage(title, content, activeMenu, posts = [], currentMonth = '', preGeneratedMenu = '') {
-  const pageTitle = typeof title === 'object' && title.date ? 
-    `${title.date} ${title.time} - ${siteConfig.title}` : 
-    title.includes(` - ${siteConfig.title}`) ? title : `${title} - ${siteConfig.title}`;
-  
-  const description = activeMenu === 'index' ? 
-    siteConfig.descriptions.index :
-    activeMenu === 'ukr' ?
-    siteConfig.descriptions.ukr :
-    siteConfig.descriptions.default;
-
+function createPage(title, content, activeMenu, posts = [], currentMonth = '', preGeneratedMenu = '', options = {}) {
   return `
   <!DOCTYPE html>
 <html lang="${activeMenu === 'ukr' ? 'uk' : 'en'}">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="${description}">
-    
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="${siteUrl}">
-    <meta property="og:title" content="${pageTitle}">
-    <meta property="og:description" content="${description}">
-    
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="${siteUrl}">
-    <meta property="twitter:title" content="${pageTitle}">
-    <meta property="twitter:description" content="${description}">
-
-    <title>${pageTitle}</title>
+    ${metadata(title, activeMenu, options)}
     
     <!-- RSS фиды -->
     <link rel="alternate" type="application/rss+xml" title="Code With LLM Updates" href="/feed.xml" />
@@ -905,6 +900,7 @@ function createPage(title, content, activeMenu, posts = [], currentMonth = '', p
     <link rel="stylesheet" href="/css/lite-yt-embed.css" />
     <script src="/js/lite-yt-embed.js"></script>
     ${siteConfig.analytics}
+    <script defer src="/js/analytics.js"></script>
   </head>
   <body>
     <div class="wrapper">
@@ -928,6 +924,7 @@ function createToolsContent(markdown) {
   );
 
   return createSimpleContent(`
+    <h1 class="post-headline">AI coding tools and agents</h1>
     <form id="tools-filter" role="search" hidden>
       <input type="search" name="query" aria-label="Search tools" placeholder="Search tools and descriptions">
       <select name="category" aria-label="Category">
@@ -994,23 +991,18 @@ function generateRssFeed(posts, language) {
   const siteDescription = siteConfig.descriptions[lang === 'uk' ? 'ukr' : 'index'];
 
   const items = posts.slice(0, 20).map(post => {
-    const date = new Date(post.date);
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    const postSlug = getPostSlug(post);
-    const postUrl = language === 'uk' ? 
-      `${siteUrl}ua/${monthKey}/${postSlug}/` : 
-      `${siteUrl}${monthKey}/${postSlug}/`;
+    const postUrl = new URL(post.path, siteUrl).href;
     
     // Обрабатываем контент для RSS
-    const rssContent = prepareContentForRss(post.content, language);
+    const rssContent = prepareContentForRss(post.html, language).replaceAll(']]>', ']]]]><![CDATA[>');
 
     return `
       <item>
-        <title><![CDATA[${post.title.date} ${post.title.time}]]></title>
+        <title>${escapeHtml(post.headline)}</title>
         <link>${postUrl}</link>
         <guid isPermaLink="true">${postUrl}</guid>
         <description><![CDATA[${rssContent}]]></description>
-        <pubDate>${new Date(post.date).toUTCString()}</pubDate>
+        <pubDate>${new Date(post.published || post.date).toUTCString()}</pubDate>
       </item>`;
   }).join('\n');
 
@@ -1067,6 +1059,7 @@ async function compile() {
     if (!fs.existsSync(cssDir)) fs.mkdirSync(cssDir);
     if (!fs.existsSync(jsDir)) fs.mkdirSync(jsDir);
     fs.copyFileSync('template/tools.js', path.join(jsDir, 'tools.js'));
+    fs.copyFileSync('template/analytics.js', path.join(jsDir, 'analytics.js'));
 
     const liteYtCssPath = path.join('.', 'template', 'lite-yt-embed.css');
     const liteYtJsPath = path.join('.', 'template', 'lite-yt-embed.js');
@@ -1102,6 +1095,11 @@ async function compile() {
     // Обрабатываем посты
     const engPosts = processLanguagePosts(posts_source.eng);
     const ukrPosts = processLanguagePosts(posts_source.ukr);
+    setPaths(engPosts, 'en');
+    setPaths(ukrPosts, 'uk');
+    pairTranslations(engPosts, ukrPosts);
+    const engTags = preparePosts(engPosts, 'en');
+    const ukrTags = preparePosts(ukrPosts, 'uk');
 
     // Группируем посты по годам и месяцам
     const engGrouped = groupPostsByYearAndMonth(engPosts);
@@ -1114,9 +1112,11 @@ async function compile() {
     });
 
     // Создаем функцию для создания страницы с правильным меню
-    createPageWithMenu = (title, content, activeMenu, posts = [], currentMonth = '') => {
-      return createPage(title, content, activeMenu, posts, currentMonth, menus[activeMenu] || menus['index']);
+    createPageWithMenu = (title, content, activeMenu, posts = [], options = {}) => {
+      return createPage(title, content, activeMenu, posts, '', menus[activeMenu] || menus['index'], options);
     };
+    writeTagArchives(engTags, ukrTags, 'en');
+    writeTagArchives(ukrTags, engTags, 'uk');
 
     // Создаем архивные страницы для английской версии
     Object.entries(engGrouped).forEach(([year, months]) => {
@@ -1132,13 +1132,12 @@ async function compile() {
 
             fs.writeFileSync(
               path.join(monthDir, 'index.html'),
-              createMonthArchivePage(posts, month, year, 'en', engGrouped, monthKey, engPosts)
+              createMonthArchivePage(posts, month, year, 'en', engGrouped, monthKey, engPosts, ukrGrouped)
             );
 
             // Создаем индивидуальные страницы постов
             posts.forEach(post => {
-              const postSlug = getPostSlug(post);
-              const postDir = path.join(monthDir, postSlug);
+              const postDir = path.join(monthDir, post.slug);
               if (!fs.existsSync(postDir)) fs.mkdirSync(postDir, {recursive: true});
               fs.writeFileSync(
                 path.join(postDir, 'index.html'), 
@@ -1164,13 +1163,12 @@ async function compile() {
 
             fs.writeFileSync(
               path.join(monthDir, 'index.html'),
-              createMonthArchivePage(posts, month, year, 'uk', ukrGrouped, monthKey, ukrPosts)
+              createMonthArchivePage(posts, month, year, 'uk', ukrGrouped, monthKey, ukrPosts, engGrouped)
             );
 
             // Создаем индивидуальные страницы постов
             posts.forEach(post => {
-              const postSlug = getPostSlug(post);
-              const postDir = path.join(monthDir, postSlug);
+              const postDir = path.join(monthDir, post.slug);
               if (!fs.existsSync(postDir)) fs.mkdirSync(postDir, {recursive: true});
               fs.writeFileSync(
                 path.join(postDir, 'index.html'), 
@@ -1207,7 +1205,9 @@ async function compile() {
     
     fs.writeFileSync(
       path.join(publicDir, 'tools/index.html'), 
-      createPageWithMenu('Tools - CodeWithLLM', createToolsContent(tools), 'tools')
+      createPageWithMenu('AI Coding Tools, Agents, IDEs and Extensions', createToolsContent(tools), 'tools', [], {
+        description: 'Find AI coding tools by category and project status. Browse CLI agents, IDEs, editor extensions, code review tools and web app builders.'
+      })
     );
     
     fs.writeFileSync(
@@ -1225,6 +1225,7 @@ async function compile() {
       path.join(publicDir, 'ua', 'feed.xml'),
       generateRssFeed(ukrPosts, 'uk')
     );
+    writeSitemap(publicDir);
 
   } catch (error) {
     console.error('Ошибка при компиляции:', error);
